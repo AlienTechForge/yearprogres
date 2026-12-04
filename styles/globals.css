@@ -1,6 +1,31 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/*
+  Tailwind CSS v4 相容樣式（依官方升級指南）：
+  - v4 預設邊框色改為 currentcolor，這裡維持 v3 的 gray-200。
+  - v4 的 button 預設游標改為 default，這裡維持 v3 的 pointer。
+  - v4 的 placeholder 改為文字色 50%，這裡維持 v3 的 gray-400。
+  若要移除，需在依賴這些預設值的元素上明確加上對應的 utility。
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+}
 
 html,
 body {

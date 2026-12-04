@@ -3,7 +3,8 @@ import { DateTime, Duration } from "luxon";
 import { useEffect, useState } from "react";
 import { showFireworks } from "../lib/fireworks/showFireworks";
 import { calculateYearProgress, calculateYearTimeLeft } from "../lib/utils";
-import { NextSeo } from "next-seo";
+import Head from "next/head";
+import { generateNextSeo } from "next-seo/pages";
 import Icon from "@mdi/react";
 import { mdiInstagram, mdiGithub, mdiPlus } from "@mdi/js";
 import CreateProgressModal from "../components/CreateProgressModal";
@@ -76,22 +77,24 @@ const YearProgress: NextPage<Props> = ({
 
   return (
     <div>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          url,
+      <Head>
+        {generateNextSeo({
           title,
           description,
-          images: [{ url: imageUrl, width: 1200, height: 630, alt: title }],
-          site_name: siteName,
-        }}
-        twitter={{
-          handle: "@r6alien",
-          cardType: "summary_large_image",
-        }}
-      />
+          canonical: url,
+          openGraph: {
+            url,
+            title,
+            description,
+            images: [{ url: imageUrl, width: 1200, height: 630, alt: title }],
+            site_name: siteName,
+          },
+          twitter: {
+            handle: "@r6alien",
+            cardType: "summary_large_image",
+          },
+        })}
+      </Head>
 
       <main className="h-screen w-screen flex relative">
         {/* 左下角的 + 按鈕 */}
@@ -128,7 +131,7 @@ const YearProgress: NextPage<Props> = ({
         ) : (
           <section className="m-auto flex flex-col items-center gap-8 w-full h-full max-w-2xl p-4 min-h-0">
             <h1 className="mt-auto font-black text-6xl">{currentYear}</h1>
-            <div className="h-8 w-full border flex-shrink-0">
+            <div className="h-8 w-full border shrink-0">
               <div
                 className="bg-gray-300 h-full"
                 style={{ width: `${yearProgressPercent}%` }}

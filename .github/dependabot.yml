@@ -1,0 +1,58 @@
+# Dependabot 每週檢查 npm、Docker 基底映像與 Actions 新版本並開 PR；本 repo 沒有測試，PR 只跑 lint、type-check、build，
+# 合併到 master 會建映像並自動部署正式站 yearprogres.azndev.com，請在 CI 通過、確認改動後再合併。
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    # 只提議已發布滿一週的版本。
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    # node 映像只跟 LTS（偶數版）；大版本請手動升級，並同步改 workflow 的 node-version。
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    # 只提議已發布滿一週的版本。
+    cooldown:
+      default-days: 7
+    groups:
+      docker-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Taipei"
+    # 只提議已發布滿一週的版本。
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore"
+      include: "scope"

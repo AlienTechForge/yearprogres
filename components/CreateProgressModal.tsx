@@ -88,6 +88,8 @@ export default function CreateProgressModal({
         DateTime.local().zoneName ||
         "UTC";
 
+      // 瀏覽器時區只能在用戶端開啟時讀取，無法在 render 期間計算
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimeZone(detectedTimeZone);
     }
 
@@ -222,13 +224,13 @@ export default function CreateProgressModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-2xl font-bold mb-4 text-indigo-600">創建自訂進度條</h2>
         <p className="text-xs text-gray-500 mb-4">建立時區：{timeZone}</p>
         
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-sm mb-4">
             {error}
           </div>
         )}
@@ -241,7 +243,7 @@ export default function CreateProgressModal({
             <input
               id="name"
               type="text"
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+              className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：專案完成倒數"
@@ -274,7 +276,7 @@ export default function CreateProgressModal({
                 <input
                   id="startDate"
                   type="date"
-                  className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                  className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   required={!useCurrentTime}
@@ -291,7 +293,7 @@ export default function CreateProgressModal({
                     </label>
                     <select
                       id="startHour"
-                      className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                      className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                       value={startHour}
                       onChange={(e) => setStartHour(e.target.value)}
                       required={!useCurrentTime}
@@ -305,7 +307,7 @@ export default function CreateProgressModal({
                     </label>
                     <select
                       id="startMinute"
-                      className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                      className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                       value={startMinute}
                       onChange={(e) => setStartMinute(e.target.value)}
                       required={!useCurrentTime}
@@ -319,7 +321,7 @@ export default function CreateProgressModal({
                     </label>
                     <select
                       id="startSecond"
-                      className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                      className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                       value={startSecond}
                       onChange={(e) => setStartSecond(e.target.value)}
                     >
@@ -338,7 +340,7 @@ export default function CreateProgressModal({
             <input
               id="endDate"
               type="date"
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+              className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               required
@@ -355,7 +357,7 @@ export default function CreateProgressModal({
                 </label>
                 <select
                   id="endHour"
-                  className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                  className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                   value={endHour}
                   onChange={(e) => setEndHour(e.target.value)}
                   required
@@ -369,7 +371,7 @@ export default function CreateProgressModal({
                 </label>
                 <select
                   id="endMinute"
-                  className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                  className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                   value={endMinute}
                   onChange={(e) => setEndMinute(e.target.value)}
                   required
@@ -383,7 +385,7 @@ export default function CreateProgressModal({
                 </label>
                 <select
                   id="endSecond"
-                  className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                  className="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
                   value={endSecond}
                   onChange={(e) => setEndSecond(e.target.value)}
                   required
@@ -397,7 +399,7 @@ export default function CreateProgressModal({
           <div className="flex items-center justify-between">
             <button
               type="button"
-              className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+              className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline"
               onClick={handleClose}
               disabled={loading}
             >
@@ -405,7 +407,7 @@ export default function CreateProgressModal({
             </button>
             <button
               type="submit"
-              className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+              className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline"
               disabled={loading}
             >
               {loading ? "創建中..." : "創建"}
