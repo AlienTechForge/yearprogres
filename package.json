@@ -14,7 +14,7 @@
     "@mdi/js": "^7.0.96",
     "@mdi/react": "^1.6.1",
     "@vercel/analytics": "^0.1.5",
-    "@vercel/og": "^0.0.21",
+    "@vercel/og": "^1.0.3",
     "canvas-confetti": "^1.6.0",
     "luxon": "^3.1.1",
     "moment-timezone": "^0.5.34",
