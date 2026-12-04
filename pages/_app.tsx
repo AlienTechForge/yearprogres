@@ -17,7 +17,7 @@ function ErrorFallback({ resetErrorBoundary }: FallbackProps) {
         <p className="mb-6">很抱歉，應用程序發生了錯誤</p>
         <button
           onClick={resetErrorBoundary}
-          className="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-4 rounded"
+          className="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-4 rounded-sm"
         >
           重試
         </button>

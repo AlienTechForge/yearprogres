@@ -1,9 +1,10 @@
 import { GetServerSideProps, NextPage } from "next";
 import Link from "next/link";
 import { DateTime, Duration } from "luxon";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showFireworks } from "../lib/fireworks/showFireworks";
-import { NextSeo } from "next-seo";
+import Head from "next/head";
+import { generateNextSeo } from "next-seo/pages";
 import Icon from "@mdi/react";
 import { mdiInstagram, mdiGithub } from "@mdi/js";
 import { getCustomProgressBar } from "../lib/db";
@@ -99,15 +100,16 @@ const CustomProgress: NextPage<Props> = ({
   }, [endTimeStr, timeZone]);  // 當結束時間或建立時區變化時重新計算
 
   // 追蹤是否已顯示煙火
-  const [fireworksShown, setFireworksShown] = useState(false);
+  // 用 ref 記錄，避免在 effect 內同步 setState（react-hooks/set-state-in-effect）
+  const fireworksShownRef = useRef(false);
   
   useEffect(() => {
     // 在倒數結束時顯示煙火，且只顯示一次
-    if (currentTimeLeftInSeconds <= 0 && !fireworksShown) {
+    if (currentTimeLeftInSeconds <= 0 && !fireworksShownRef.current) {
+      fireworksShownRef.current = true;
       showFireworks();
-      setFireworksShown(true);
     }
-  }, [currentTimeLeftInSeconds, fireworksShown]);
+  }, [currentTimeLeftInSeconds]);
 
   // 如果有錯誤，顯示錯誤訊息
   if (error) {
@@ -129,21 +131,23 @@ const CustomProgress: NextPage<Props> = ({
 
   return (
     <div>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          url,
+      <Head>
+        {generateNextSeo({
           title,
           description,
-          site_name: "年進度條",
-        }}
-        twitter={{
-          handle: "@r6alien",
-          cardType: "summary_large_image",
-        }}
-      />
+          canonical: url,
+          openGraph: {
+            url,
+            title,
+            description,
+            site_name: "年進度條",
+          },
+          twitter: {
+            handle: "@r6alien",
+            cardType: "summary_large_image",
+          },
+        })}
+      </Head>
 
       <main className="h-screen w-screen flex relative">
         {isCloseToEnd ? (
@@ -154,10 +158,10 @@ const CustomProgress: NextPage<Props> = ({
           </section>
         ) : (
           <section className="m-auto flex flex-col items-center gap-8 w-full h-full max-w-2xl p-4 min-h-0">
-            <h1 className="mt-auto font-black text-6xl break-words text-center">
+            <h1 className="mt-auto font-black text-6xl wrap-break-word text-center">
               {progressName}
             </h1>
-            <div className="h-8 w-full border flex-shrink-0">
+            <div className="h-8 w-full border shrink-0">
               <div
                 className="bg-gray-300 h-full"
                 style={{ width: `${progressPercent}%` }}

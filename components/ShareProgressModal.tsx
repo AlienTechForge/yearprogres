@@ -40,7 +40,7 @@ export default function ShareProgressModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-2xl font-bold mb-4">分享進度條</h2>
         <p className="mb-4">複製以下連結以分享您的自訂進度條：</p>
@@ -51,7 +51,7 @@ export default function ShareProgressModal({
             type="text"
             value={url}
             readOnly
-            className="shadow appearance-none border rounded-l w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+            className="shadow-sm appearance-none border rounded-l w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline"
           />
           <button
             onClick={handleCopy}
@@ -64,7 +64,7 @@ export default function ShareProgressModal({
         <div className="flex justify-end">
           <button
             onClick={onClose}
-            className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+            className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline"
           >
             關閉
           </button>
