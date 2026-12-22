@@ -86,6 +86,8 @@ ghcr.io/alientechforge/yearprogres:<commit-sha>
 
 `DEPLOY_HOST`、`DEPLOY_PORT`、`DEPLOY_USER`、`DB_USER`、`DB_NAME` 可放在 org variables 或 secrets；`DEPLOY_SSH_KEY` 和 `DB_PASSWORD` 必須放在 secrets。推送與部署拉取 GHCR image 都使用 GitHub Actions 內建的 `GITHUB_TOKEN`，不需要 Docker Hub secrets，也不需要額外 GHCR token。部署容器會使用 `DB_HOST=mysql`；本機 `.env.example` 預設使用 `DB_HOST=192.168.0.10`。
 
+資料庫連線預設使用 TLS（MySQL 8 預設就支援）。未設定 `DB_SSL_CA` 時只加密、不驗證憑證；把資料庫 CA 憑證的 PEM 內容放進 repository variable `DB_SSL_CA`（本機則是同名環境變數）就會驗證。資料庫不支援 TLS 時設 `DB_SSL=false`。
+
 ## 線上版本
 
 可以透過以下網址訪問線上版本：[https://yearprogres.azndev.com](https://yearprogres.azndev.com)
