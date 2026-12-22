@@ -1,6 +1,6 @@
 import { GetServerSideProps, NextPage } from "next";
 import Link from "next/link";
-import { DateTime, Duration } from "luxon";
+import { DateTime } from "luxon";
 import { useEffect, useRef, useState } from "react";
 import { showFireworks } from "../../lib/fireworks/showFireworks";
 import Head from "next/head";
@@ -10,13 +10,13 @@ import { mdiInstagram, mdiGithub } from "@mdi/js";
 import { getCustomProgressBar } from "../../lib/db";
 import { normalizeTimeZone, readUtcDateTime } from "../../lib/customProgressTime";
 import { isValidCustomProgressId } from "../../lib/security";
+import { getCustomProgress } from "../../lib/utils";
 
 const TIMER_INTERVAL_MS = 1000; // 1s
 const IS_CLOSE_THRESHOLD = 10; // 調整為只在最後10秒顯示倒數
 
 interface Props {
-  timeLeftInSeconds: number;
-  totalTimeInSeconds: number;
+  nowMs: number;
   progressName: string;
   id: string;
   timeZone: string;
@@ -26,8 +26,7 @@ interface Props {
 }
 
 const CustomProgress: NextPage<Props> = ({
-  timeLeftInSeconds,
-  totalTimeInSeconds,
+  nowMs: serverNowMs,
   progressName,
   id,
   timeZone,
@@ -35,12 +34,12 @@ const CustomProgress: NextPage<Props> = ({
   error,
   endTimeStr,
 }) => {
-  const [timeLeftDuration, setTimeLeftDuration] = useState<Duration>(() =>
-    durationFromSeconds(timeLeftInSeconds)
-  );
-  const currentTimeLeftInSeconds = Math.floor(timeLeftDuration.as("seconds"));
-
-  const progressPercent = calculateProgressPercent(currentTimeLeftInSeconds, totalTimeInSeconds);
+  const [nowMs, setNowMs] = useState(serverNowMs);
+  const {
+    percent: progressPercent,
+    secondsLeft: currentTimeLeftInSeconds,
+    timeLeft: timeLeftDuration,
+  } = getCustomProgress(startTimeStr, endTimeStr, nowMs, timeZone);
   const progressPercentLabel = formatProgressPercent(progressPercent);
   const startTimeDisplay = formatDateTimeInZone(startTimeStr, timeZone);
   const endTimeDisplay = formatDateTimeInZone(endTimeStr, timeZone);
@@ -50,54 +49,22 @@ const CustomProgress: NextPage<Props> = ({
   const isCloseToEnd = currentTimeLeftInSeconds > 0 && currentTimeLeftInSeconds <= IS_CLOSE_THRESHOLD;
 
   useEffect(() => {
-    const endTime = DateTime.fromISO(endTimeStr, { zone: "utc" }).setZone(timeZone);
-    
-    // 設定更新剩餘時間的函數
-    const updateTimeLeft = () => {
-      const now = DateTime.now().setZone(timeZone);
-      
-      // 計算精確的剩餘時間，包含毫秒
-      const remainingDuration = endTime.diff(now, [
-        "months",
-        "days",
-        "hours",
-        "minutes",
-        "seconds",
-        "milliseconds"
-      ]);
-      
-      // 確保剩餘時間沒有負值
-      if (remainingDuration.as('milliseconds') <= 0) {
-        // 如果時間已經結束，將所有值設為0
-        setTimeLeftDuration(zeroDuration());
-        
-        // 從定時器中清除不必要的頻繁更新
-        if (intervalIdRef) {
-          clearInterval(intervalIdRef);
-          intervalIdRef = null;
-        }
-      } else {
-        // 確保時間精確到秒
-        setTimeLeftDuration(remainingDuration);
-      }
-    };
-    
-    // 使用React的useRef管理定時器ID
-    // 為了解決類型問題，我們使用簡單的變量
-    let intervalIdRef: number | null = null;
-    
-    // 立即更新一次
-    updateTimeLeft();
-    
-    // 設定定時器每秒更新
-    intervalIdRef = window.setInterval(updateTimeLeft, TIMER_INTERVAL_MS) as unknown as number;
+    const endMs = Date.parse(endTimeStr);
+    const updateNow = () => {
+      const now = Date.now();
+      setNowMs(now);
 
-    return () => {
-      if (intervalIdRef) {
-        clearInterval(intervalIdRef);
+      // 已結束就不必再更新
+      if (now >= endMs) {
+        clearInterval(intervalId);
       }
     };
-  }, [endTimeStr, timeZone]);  // 當結束時間或建立時區變化時重新計算
+    const intervalId = setInterval(updateNow, TIMER_INTERVAL_MS);
+
+    updateNow();
+
+    return () => clearInterval(intervalId);
+  }, [endTimeStr]);
 
   // 追蹤是否已顯示煙火
   // 用 ref 記錄，避免在 effect 內同步 setState（react-hooks/set-state-in-effect）
@@ -225,18 +192,6 @@ const CustomProgress: NextPage<Props> = ({
   );
 };
 
-// 計算進度條百分比
-function calculateProgressPercent(currentTimeLeftInSeconds: number, totalTimeInSeconds: number) {
-  if (totalTimeInSeconds <= 0) {
-    return currentTimeLeftInSeconds <= 0 ? 100 : 0;
-  }
-
-  const elapsedTime = totalTimeInSeconds - Math.max(0, currentTimeLeftInSeconds);
-  const percent = (elapsedTime / totalTimeInSeconds) * 100;
-
-  return Math.min(100, Math.max(0, percent));
-}
-
 function formatProgressPercent(percent: number) {
   if (!Number.isFinite(percent) || percent <= 0) {
     return "0";
@@ -255,27 +210,6 @@ function formatProgressPercent(percent: number) {
   }
 
   return Math.floor(percent).toString();
-}
-
-function durationFromSeconds(seconds: number) {
-  return Duration.fromObject({ seconds: Math.max(0, seconds) }).shiftTo(
-    "months",
-    "days",
-    "hours",
-    "minutes",
-    "seconds",
-  );
-}
-
-function zeroDuration() {
-  return Duration.fromObject({
-    months: 0,
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-    milliseconds: 0
-  });
 }
 
 function formatDateTimeInZone(value: string, timeZone: string) {
@@ -297,8 +231,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     if (!isValidCustomProgressId(id)) {
       return {
         props: {
-          timeLeftInSeconds: 0,
-          totalTimeInSeconds: 100,
+          nowMs: 0,
           progressName: "",
           id: "",
           timeZone: normalizeTimeZone(undefined),
@@ -315,8 +248,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     if (!result.success) {
       return {
         props: {
-          timeLeftInSeconds: 0,
-          totalTimeInSeconds: 100, // 預設值，不會實際使用
+          nowMs: 0,
           progressName: "",
           id: id,
           timeZone: normalizeTimeZone(undefined),
@@ -335,8 +267,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     if (!startTime.isValid || !endTime.isValid) {
       return {
         props: {
-          timeLeftInSeconds: 0,
-          totalTimeInSeconds: 100,
+          nowMs: 0,
           progressName: "",
           id: id,
           timeZone,
@@ -347,18 +278,9 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       };
     }
 
-    const now = DateTime.utc();
-    
-    // 計算剩餘時間（秒）
-    const timeLeftInSeconds = Math.max(0, Math.floor(endTime.diff(now, "seconds").seconds));
-    
-    // 計算總時間（秒） = 結束時間 - 開始時間
-    const totalTimeInSeconds = Math.max(1, Math.floor(endTime.diff(startTime, "seconds").seconds));
-
     return {
       props: {
-        timeLeftInSeconds,
-        totalTimeInSeconds,
+        nowMs: Date.now(),
         progressName: data.name,
         id: id,
         timeZone,
@@ -370,8 +292,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     console.error("獲取自訂進度條時發生錯誤:", error);
     return {
       props: {
-        timeLeftInSeconds: 0,
-        totalTimeInSeconds: 100, // 預設值，不會實際使用
+        nowMs: 0,
         progressName: "",
         id: params?.id as string || "",
         timeZone: normalizeTimeZone(undefined),

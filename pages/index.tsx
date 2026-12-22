@@ -1,21 +1,21 @@
 import { GetServerSideProps, NextPage } from "next";
-import { DateTime, Duration } from "luxon";
 import { useEffect, useState } from "react";
 import { showFireworks } from "../lib/fireworks/showFireworks";
-import { calculateYearProgress, calculateYearTimeLeft } from "../lib/utils";
+import { normalizeTimeZone } from "../lib/customProgressTime";
+import { getYearProgress } from "../lib/utils";
 import Head from "next/head";
 import { generateNextSeo } from "next-seo/pages";
 import Icon from "@mdi/react";
 import { mdiInstagram, mdiGithub, mdiPlus } from "@mdi/js";
 import CreateProgressModal from "../components/CreateProgressModal";
 import ShareProgressModal from "../components/ShareProgressModal";
-import { initDb } from "../lib/db";
 
 const TIMER_INTERVAL_MS = 1000; // 1s
 const IS_CLOSE_THRESHOLD = 30;
 
 interface Props {
-  timeLeftInSeconds: number;
+  nowMs: number;
+  timeZone: string;
   ogYear: number;
   ogPercentPassed: number;
 }
@@ -23,11 +23,12 @@ interface Props {
 const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const YearProgress: NextPage<Props> = ({
-  timeLeftInSeconds,
+  nowMs,
+  timeZone,
   ogYear,
   ogPercentPassed,
 }) => {
-  const [timeLeftDuration, setTimeLeftDuration] = useState<Duration>();
+  const [browserNowMs, setBrowserNowMs] = useState<number>();
   // 確保初始狀態為關閉，並且強制設置為false
   // 確保模態框初始狀態為關閉
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -40,12 +41,16 @@ const YearProgress: NextPage<Props> = ({
     setIsShareModalOpen(true);
   };
   
-  const currentYear = DateTime.local().year;
-  const currentTimeLeftInSeconds = timeLeftDuration
-    ? Math.floor(timeLeftDuration.as("seconds"))
-    : timeLeftInSeconds;
-
-  const yearProgressPercent = calculateYearProgress(currentTimeLeftInSeconds);
+  // 第一次渲染用伺服器給的時間與時區，之後改用瀏覽器的，兩者走同一個算法
+  const {
+    year: currentYear,
+    percent: yearProgressPercent,
+    secondsLeft: currentTimeLeftInSeconds,
+    timeLeft,
+  } = browserNowMs === undefined
+    ? getYearProgress(nowMs, timeZone)
+    : getYearProgress(browserNowMs, userTimeZone);
+  const timeLeftDuration = browserNowMs === undefined ? undefined : timeLeft;
   const messageToDisplay =
     currentTimeLeftInSeconds === 0
       ? "新年快樂!"
@@ -54,7 +59,7 @@ const YearProgress: NextPage<Props> = ({
 
   useEffect(() => {
     const intervalId = setInterval(() => {
-      setTimeLeftDuration(calculateYearTimeLeft(userTimeZone));
+      setBrowserNowMs(Date.now());
     }, TIMER_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
@@ -180,21 +185,17 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   query,
   req,
 }) => {
-  // 初始化資料庫
-  await initDb();
-  const timeZone = (req.headers["x-vercel-ip-timezone"] as string) || "UTC";
-  const timeLeftDuration = calculateYearTimeLeft(timeZone);
-  const timeLeftinSeconds = Math.floor(timeLeftDuration.as("seconds"));
-  const calculatedProgress = calculateYearProgress(timeLeftinSeconds);
-  const currentYear = DateTime.local({ zone: timeZone }).year;
+  const nowMs = Date.now();
+  // 伺服器不知道訪客時區時用站台預設時區（與自訂進度相同），台北訪客的首畫面就和瀏覽器算出的一致
+  const timeZone = normalizeTimeZone(req.headers["x-vercel-ip-timezone"]);
+  const { year, percent } = getYearProgress(nowMs, timeZone);
 
-  // 處理資料庫初始化
-  
   return {
     props: {
-      timeLeftInSeconds: timeLeftinSeconds,
-      ogPercentPassed: parseOgPercent(query.ogPercent, calculatedProgress),
-      ogYear: parseOgYear(query.ogYear, currentYear),
+      nowMs,
+      timeZone,
+      ogPercentPassed: parseOgPercent(query.ogPercent, percent),
+      ogYear: parseOgYear(query.ogYear, year),
     },
   };
 };
