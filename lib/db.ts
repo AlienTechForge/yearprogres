@@ -1,4 +1,4 @@
-import mysql, { PoolOptions, RowDataPacket } from 'mysql2/promise';
+import mysql, { type PoolOptions, type RowDataPacket } from 'mysql2/promise';
 import { randomInt } from 'crypto';
 import { DEFAULT_CUSTOM_PROGRESS_TIME_ZONE, normalizeTimeZone } from './customProgressTime';
 
@@ -34,7 +34,7 @@ const pool = mysql.createPool(poolConfig);
 let initPromise: Promise<boolean> | null = null;
 
 // 初始化資料庫，確保表格存在
-export async function initDb() {
+async function initDb() {
   if (initPromise) {
     return initPromise;
   }

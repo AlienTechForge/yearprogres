@@ -65,7 +65,7 @@ docker run -d \
 
 ## CI/CD
 
-GitHub Actions workflow 位於 `.github/workflows/ci-cd.yml`，會在 PR 執行 lint、type-check、build，`master` 分支推送時建立 GHCR 映像。若部署設定齊全，workflow 會接著透過 SSH 部署；若部署設定缺少必要值，會跳過部署但保留已推送的 GHCR 映像。
+GitHub Actions workflow 位於 `.github/workflows/ci-cd.yml`，會在 PR 執行 lint、type-check、build、test，`master` 分支推送時建立 GHCR 映像並由 `scripts/deploy.sh` 部署：先記下現行映像 ID，換版後等 `/api/health` 健康檢查通過，沒通過就換回原映像並把該次部署標為失敗。
 
 映像位置：
 

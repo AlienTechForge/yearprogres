@@ -7,6 +7,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 同一分支依序執行，不中斷進行中的部署，也避免舊版本晚到蓋掉新版本
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
@@ -47,6 +52,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
 
   image:
     name: Build and push GHCR image
@@ -95,6 +103,11 @@ jobs:
       DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'MySql' }}
       HOST_PORT: ${{ vars.HOST_PORT || '4001' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Validate secrets
         shell: bash
         run: |
@@ -135,62 +148,6 @@ jobs:
             exit 1
           fi
 
-      - name: Stop old container
+      - name: Deploy with health check and rollback
         shell: bash
-        run: |
-          docker stop "${CONTAINER_NAME}" 2>/dev/null || true
-          docker rm "${CONTAINER_NAME}" 2>/dev/null || true
-
-      - name: Run new container
-        shell: bash
-        run: |
-          docker run -d \
-            --name "${CONTAINER_NAME}" \
-            --restart=unless-stopped \
-            --network "${DOCKER_NETWORK}" \
-            -p "${HOST_PORT}:3000" \
-            -e NODE_ENV=production \
-            -e NEXT_PUBLIC_URL="${NEXT_PUBLIC_URL}" \
-            -e DB_HOST=mysql \
-            -e DB_PORT=3306 \
-            -e DB_USER="${DB_USER}" \
-            -e DB_PASSWORD="${DB_PASSWORD}" \
-            -e DB_NAME="${DB_NAME}" \
-            "${IMAGE_NAME}:${GITHUB_SHA}"
-
-      - name: Health check + rollback
-        shell: bash
-        run: |
-          sleep 20
-          docker ps -a --filter "name=^/${CONTAINER_NAME}$"
-          echo "----- logs -----"
-          docker logs --tail=200 "${CONTAINER_NAME}" || true
-          echo "----------------"
-
-          if docker ps --filter "name=^/${CONTAINER_NAME}$" --filter "status=running" --format '{{.Names}}' | grep -qx "${CONTAINER_NAME}"; then
-            restart_count="$(docker inspect -f '{{.RestartCount}}' "${CONTAINER_NAME}")"
-            if [ "${restart_count}" = "0" ]; then
-              exit 0
-            fi
-            echo "::error::容器有重啟紀錄，RestartCount=${restart_count}"
-          fi
-
-          echo "新容器未正常執行，回滾到 latest"
-          docker rm -f "${CONTAINER_NAME}" || true
-          docker run -d \
-            --name "${CONTAINER_NAME}" \
-            --restart=unless-stopped \
-            --network "${DOCKER_NETWORK}" \
-            -p "${HOST_PORT}:3000" \
-            -e NODE_ENV=production \
-            -e NEXT_PUBLIC_URL="${NEXT_PUBLIC_URL}" \
-            -e DB_HOST=mysql \
-            -e DB_PORT=3306 \
-            -e DB_USER="${DB_USER}" \
-            -e DB_PASSWORD="${DB_PASSWORD}" \
-            -e DB_NAME="${DB_NAME}" \
-            "${IMAGE_NAME}:latest"
-
-          sleep 10
-          docker ps --filter "name=^/${CONTAINER_NAME}$"
-          exit 1
+        run: ./scripts/deploy.sh "${IMAGE_NAME}:${GITHUB_SHA}"
