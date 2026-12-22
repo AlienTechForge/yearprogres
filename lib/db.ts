@@ -7,6 +7,18 @@ const DEFAULT_DB_PORT = 3306;
 const DEFAULT_DB_USER = 'YearProgres';
 const DEFAULT_DB_NAME = 'YearProgres';
 
+// 預設用 TLS 連線。MySQL 8 的 caching_sha2_password 在未加密連線、伺服器沒有這個帳號的登入快取時
+// （例如資料庫剛重啟）要先向伺服器取公鑰，mysql2 預設不允許；走 TLS 就不需要。
+// 有給 DB_SSL_CA（PEM 內容）才驗證伺服器憑證；資料庫不支援 TLS 時設 DB_SSL=false。
+function sslOptions(): PoolOptions['ssl'] {
+  if (process.env.DB_SSL === 'false') {
+    return undefined;
+  }
+
+  const ca = process.env.DB_SSL_CA;
+  return ca ? { ca } : { rejectUnauthorized: false };
+}
+
 const poolConfig: PoolOptions = {
   host: process.env.DB_HOST || DEFAULT_LOCAL_DB_HOST,
   port: Number(process.env.DB_PORT || DEFAULT_DB_PORT),
@@ -18,6 +30,7 @@ const poolConfig: PoolOptions = {
   queueLimit: 0,
   connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS || 10000),
   timezone: 'Z',
+  ssl: sslOptions(),
 };
 
 if (process.env.NODE_ENV !== 'production') {

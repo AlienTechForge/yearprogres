@@ -75,6 +75,12 @@ test("成功：換成新映像", () => {
   assert.equal(result.image, NEW);
 });
 
+test("有設定資料庫 CA 憑證時會交給容器", () => {
+  const result = deploy({ running: OLD, env: { DB_SSL_CA: "pem-placeholder" } });
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.calls, /^run .*-e DB_SSL_CA=pem-placeholder /m);
+});
+
 for (const [name, env] of [
   ["健康檢查失敗", { BAD: NEW }],
   ["健康檢查一直沒結果", { BAD: NEW, BAD_STATE: "running 0 starting" }],

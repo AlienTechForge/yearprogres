@@ -20,6 +20,7 @@ start_container() {
     -e DB_USER="${DB_USER}" \
     -e DB_PASSWORD="${DB_PASSWORD}" \
     -e DB_NAME="${DB_NAME}" \
+    -e DB_SSL_CA="${DB_SSL_CA:-}" \
     "$1"
 }
 

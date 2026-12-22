@@ -31,6 +31,22 @@ jobs:
       DB_USER: YearProgres
       DB_PASSWORD: ci-placeholder
       DB_NAME: YearProgres
+    # 測試用的資料庫：每次全新啟動，帳號沒有登入快取，和正式資料庫重啟後的狀況相同
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: yp_test
+          MYSQL_USER: yp_test
+          MYSQL_PASSWORD: ci-only-not-a-secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,6 +71,11 @@ jobs:
 
       - name: Test
         run: npm test
+        env:
+          TEST_DB_PORT: 3306
+          TEST_DB_USER: yp_test
+          TEST_DB_PASSWORD: ci-only-not-a-secret
+          TEST_DB_NAME: yp_test
 
   image:
     name: Build and push GHCR image
@@ -100,6 +121,7 @@ jobs:
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
+      DB_SSL_CA: ${{ vars.DB_SSL_CA }}
       DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'MySql' }}
       HOST_PORT: ${{ vars.HOST_PORT || '4001' }}
     steps:
