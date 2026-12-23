@@ -22,11 +22,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ success: true, data: result.data });
     }
 
-    if (result.error === '找不到進度條') {
+    if (result.notFound) {
       return res.status(404).json({ success: false, error: '找不到進度條' });
     }
 
-    return res.status(500).json({ success: false, error: '獲取進度條時發生錯誤' });
+    // 資料庫讀取失敗：暫時性的，回 503 讓呼叫端知道可以稍後再試
+    return res.status(503).json({ success: false, error: '獲取進度條時發生錯誤' });
   } catch (error) {
     console.error('處理請求時發生錯誤:', error);
     return res.status(500).json({ success: false, error: '內部伺服器錯誤' });

@@ -23,7 +23,7 @@ test("首頁不再初始化資料庫後，第一次建立自訂進度仍會先�
 
   const { createCustomProgressBar } = await import("../lib/db.ts");
   const create = () =>
-    createCustomProgressBar("測試", new Date(0), new Date(1000), "Asia/Taipei", "127.0.0.1");
+    createCustomProgressBar("測試", new Date(0), new Date(1000), "Asia/Taipei");
 
   assert.equal((await create()).success, true);
   assert.deepEqual(statements, ["CREATE TABLE", "SELECT COUNT(*)", "INSERT INTO"]);

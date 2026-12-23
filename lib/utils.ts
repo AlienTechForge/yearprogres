@@ -1,6 +1,8 @@
 import { DateTime } from "luxon";
 
 const TIME_LEFT_UNITS = ["months", "days", "hours", "minutes", "seconds"] as const;
+// 新年開始後還算「剛跨年」的時間長度
+const NEW_YEAR_CELEBRATION_MS = 10 * 60 * 1000;
 
 // 首頁與自訂頁、伺服器與瀏覽器共用的唯一算法：經過毫秒占整段毫秒的比例（0–100，未取整）
 export function calculateProgressPercent(startMs: number, endMs: number, nowMs: number) {
@@ -18,13 +20,18 @@ export function getYearProgress(nowMs: number, timeZone: string) {
   const now = DateTime.fromMillis(nowMs, { zone: timeZone });
   const start = now.startOf("year");
   const end = start.plus({ years: 1 });
+  const secondsLeft = Math.floor((end.toMillis() - nowMs) / 1000);
 
   return {
     year: now.year,
     percent: Math.floor(
       calculateProgressPercent(start.toMillis(), end.toMillis(), nowMs)
     ),
-    secondsLeft: Math.floor((end.toMillis() - nowMs) / 1000),
+    secondsLeft,
+    // 依「現在是不是剛換年」判斷，不靠計時器剛好跑到最後一秒：
+    // 分頁在背景被延後更新、或跨年後才打開，只要還在這段時間內都算
+    isNewYear:
+      secondsLeft === 0 || nowMs - start.toMillis() < NEW_YEAR_CELEBRATION_MS,
     timeLeft: end.diff(now, [...TIME_LEFT_UNITS]),
   };
 }

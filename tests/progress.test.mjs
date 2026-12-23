@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { normalizeTimeZone } from "../lib/customProgressTime.ts";
 import { calculateProgressPercent, getCustomProgress, getYearProgress } from "../lib/utils.ts";
 
 const TAIPEI = "Asia/Taipei";
@@ -76,4 +77,32 @@ test("區間長度為 0 或顛倒時不會產生 NaN", () => {
   assert.equal(calculateProgressPercent(10, 10, 9), 0);
   assert.equal(calculateProgressPercent(10, 10, 10), 100);
   assert.equal(calculateProgressPercent(10, 5, 20), 100);
+});
+
+test("跨年慶祝：從舊年最後一秒到新年開始後 10 分鐘內都算，不是只有一秒", () => {
+  const newYear = at("2027-01-01T00:00:00+08:00");
+  const isNewYear = (now, zone = TAIPEI) => getYearProgress(now, zone).isNewYear;
+
+  assert.equal(isNewYear(newYear - 1000), false);
+  assert.equal(isNewYear(newYear - 999), true);
+  assert.equal(isNewYear(newYear), true);
+  // 分頁在背景被延後更新，幾分鐘後才醒來
+  assert.equal(isNewYear(newYear + 5 * 60_000), true);
+  assert.equal(isNewYear(newYear + 10 * 60_000 - 1), true);
+  assert.equal(isNewYear(newYear + 10 * 60_000), false);
+  // 依訪客自己的時區：台北跨年時 UTC 還沒到
+  assert.equal(isNewYear(newYear, "UTC"), false);
+  assert.equal(isNewYear(at("2026-07-01T00:00:00+08:00")), false);
+});
+
+test("無法辨識的時區改用預設時區，年進度不會是 NaN", () => {
+  // 瀏覽器偵測不到系統時區時會回報 Etc/Unknown，Intl 不接受這個值
+  for (const zone of ["Etc/Unknown", "Invalid/Zone", "", undefined, "x".repeat(65)]) {
+    assert.equal(normalizeTimeZone(zone), TAIPEI);
+  }
+  assert.equal(normalizeTimeZone("America/New_York"), "America/New_York");
+
+  const now = at("2026-07-01T00:00:00Z");
+  assert.ok(Number.isNaN(getYearProgress(now, "Etc/Unknown").percent));
+  assert.equal(getYearProgress(now, normalizeTimeZone("Etc/Unknown")).percent, 49);
 });

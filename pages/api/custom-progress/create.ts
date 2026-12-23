@@ -113,8 +113,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       trimmedName,
       startDateTime.toUTC().toJSDate(),
       endDateTime.toUTC().toJSDate(),
-      creatorTimeZone,
-      ip
+      creatorTimeZone
     );
 
     if (result.success) {
@@ -127,7 +126,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
 
-    return res.status(500).json({ success: false, error: '創建進度條時發生錯誤' });
+    // 寫入資料庫失敗：暫時性的，回 503
+    return res.status(503).json({ success: false, error: '創建進度條時發生錯誤' });
   } catch (error) {
     console.error('處理請求時發生錯誤:', error);
     return res.status(500).json({ success: false, error: '內部伺服器錯誤' });

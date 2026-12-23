@@ -117,21 +117,12 @@ export async function createCustomProgressBar(
   name: string,
   startTime: Date,
   endTime: Date,
-  timeZone: string,
-  ip?: string
+  timeZone: string
 ) {
   try {
     const initialized = await initDb();
     if (!initialized) {
       return { success: false, error: '資料庫初始化失敗' };
-    }
-
-    let processedIp = ip;
-    if (ip && ip.length > 140) {
-      processedIp = ip.split(',')[0].trim();
-      if (processedIp.length > 140) {
-        processedIp = processedIp.substring(0, 140);
-      }
     }
 
     const normalizedTimeZone = normalizeTimeZone(timeZone);
@@ -141,8 +132,9 @@ export async function createCustomProgressBar(
 
       try {
         await pool.execute(
-          'INSERT INTO custom_progress_bars (id, name, start_time, end_time, time_zone, created_by_ip) VALUES (?, ?, ?, ?, ?, ?)',
-          [id, name, startTime, endTime, normalizedTimeZone, processedIp || null]
+          // 不記錄建立者 IP：created_by_ip 欄位保留給既有資料，新資料留空
+          'INSERT INTO custom_progress_bars (id, name, start_time, end_time, time_zone) VALUES (?, ?, ?, ?, ?)',
+          [id, name, startTime, endTime, normalizedTimeZone]
         );
 
         return { id, success: true };
@@ -167,7 +159,7 @@ export async function getCustomProgressBar(id: string) {
   try {
     const initialized = await initDb();
     if (!initialized) {
-      return { success: false, error: '資料庫初始化失敗' };
+      return { success: false, notFound: false, error: '資料庫初始化失敗' };
     }
 
     const [rows] = await pool.execute<RowDataPacket[]>(
@@ -184,10 +176,11 @@ export async function getCustomProgressBar(id: string) {
       };
     }
     
-    return { success: false, error: '找不到進度條' };
+    // notFound 讓呼叫端分得出「不存在」和「資料庫讀取失敗」
+    return { success: false, notFound: true, error: '找不到進度條' };
   } catch (error) {
     console.error('獲取自訂進度條失敗:', error);
-    return { success: false, error: '獲取進度條時發生錯誤' };
+    return { success: false, notFound: false, error: '獲取進度條時發生錯誤' };
   }
 }
 
