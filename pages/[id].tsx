@@ -1,4 +1,5 @@
 import { GetServerSideProps, NextPage } from "next";
+import type { ServerResponse } from "http";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +23,7 @@ interface Props {
   timeZone: string;
   startTimeStr: string;
   endTimeStr: string;
+  errorTitle?: string;
   error?: string;
 }
 
@@ -31,6 +33,7 @@ const CustomProgress: NextPage<Props> = ({
   id,
   timeZone,
   startTimeStr,
+  errorTitle,
   error,
   endTimeStr,
 }) => {
@@ -83,7 +86,7 @@ const CustomProgress: NextPage<Props> = ({
     return (
       <div className="h-screen w-screen flex items-center justify-center">
         <div className="text-center p-8 max-w-md">
-          <h1 className="text-2xl font-bold mb-4">找不到進度條</h1>
+          <h1 className="text-2xl font-bold mb-4">{errorTitle}</h1>
           <p className="mb-6">{error}</p>
           <Link href="/" className="underline">返回年進度條</Link>
         </div>
@@ -216,41 +219,47 @@ function formatDateTimeInZone(value: string, timeZone: string) {
   return dateTime.toFormat("yyyy-MM-dd HH:mm:ss");
 }
 
+// 錯誤頁也回對應的狀態碼：不存在是 404，資料庫暫時讀不到是 503，不再一律 200
+function errorPage(
+  res: ServerResponse,
+  statusCode: number,
+  errorTitle: string,
+  error: string
+) {
+  res.statusCode = statusCode;
+
+  return {
+    props: {
+      nowMs: 0,
+      progressName: "",
+      id: "",
+      timeZone: normalizeTimeZone(undefined),
+      startTimeStr: "",
+      endTimeStr: "",
+      errorTitle,
+      error,
+    },
+  };
+}
+
 export const getServerSideProps: GetServerSideProps<Props> = async ({
   params,
+  res,
 }) => {
   try {
-    const id = params?.id as string;
+    const id = params?.id;
 
     if (!isValidCustomProgressId(id)) {
-      return {
-        props: {
-          nowMs: 0,
-          progressName: "",
-          id: "",
-          timeZone: normalizeTimeZone(undefined),
-          startTimeStr: "",
-          endTimeStr: "",
-          error: "無效的進度條 ID",
-        },
-      };
+      return errorPage(res, 404, "找不到進度條", "無效的進度條 ID");
     }
 
     // 從資料庫獲取自訂進度條資訊
     const result = await getCustomProgressBar(id);
 
     if (!result.success) {
-      return {
-        props: {
-          nowMs: 0,
-          progressName: "",
-          id: id,
-          timeZone: normalizeTimeZone(undefined),
-          startTimeStr: "",
-          endTimeStr: "",
-          error: "找不到指定的進度條",
-        },
-      };
+      return result.notFound
+        ? errorPage(res, 404, "找不到進度條", "找不到指定的進度條")
+        : errorPage(res, 503, "暫時無法讀取進度條", "請稍後再試");
     }
 
     const data = result.data as any;
@@ -259,17 +268,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     const endTime = readUtcDateTime(data.end_time);
 
     if (!startTime.isValid || !endTime.isValid) {
-      return {
-        props: {
-          nowMs: 0,
-          progressName: "",
-          id: id,
-          timeZone,
-          startTimeStr: "",
-          endTimeStr: "",
-          error: "進度條時間資料無效",
-        },
-      };
+      return errorPage(res, 500, "無法顯示進度條", "進度條時間資料無效");
     }
 
     return {
@@ -284,17 +283,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     };
   } catch (error) {
     console.error("獲取自訂進度條時發生錯誤:", error);
-    return {
-      props: {
-        nowMs: 0,
-        progressName: "",
-        id: params?.id as string || "",
-        timeZone: normalizeTimeZone(undefined),
-        startTimeStr: "",
-        endTimeStr: "",
-        error: "獲取進度條資訊時發生錯誤",
-      },
-    };
+    return errorPage(res, 500, "無法顯示進度條", "獲取進度條資訊時發生錯誤");
   }
 };
 

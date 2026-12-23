@@ -32,3 +32,25 @@ test("資料庫沒有回應時，首頁仍立即回應且百分比正確", async
   const shown = Number(html.match(/<h2[^>]*>(\d+)%<\/h2>/)?.[1]);
   assert.ok(shown === before || shown === after, `首畫面顯示 ${shown}%`);
 });
+
+test("跨年後 10 分鐘內首頁顯示新年快樂，之後回到新一年的進度條", async (t) => {
+  const newYear = Date.parse("2027-01-01T00:00:00+08:00");
+  const homeAt = async (nowMs) => {
+    const base = await startApp(t, {
+      NODE_OPTIONS: `--import=${new URL("./fixed-clock.mjs", import.meta.url).href}`,
+      TEST_NOW_MS: String(nowMs),
+      DB_PASSWORD: "test-placeholder",
+    });
+
+    return (await fetch(base)).text();
+  };
+
+  // 跨年後 30 秒才載入（或背景分頁這時才更新）也看得到
+  const celebrating = await homeAt(newYear + 30_000);
+  assert.match(celebrating, /<h1[^>]*>新年快樂!<\/h1>/);
+
+  const afterwards = await homeAt(newYear + 10 * 60_000);
+  assert.doesNotMatch(afterwards, /新年快樂/);
+  assert.match(afterwards, /<h1[^>]*>2027<\/h1>/);
+  assert.match(afterwards, /<h2[^>]*>0%<\/h2>/);
+});

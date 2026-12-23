@@ -20,7 +20,8 @@ interface Props {
   ogPercentPassed: number;
 }
 
-const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// 瀏覽器回報的時區若無法辨識（例如 Etc/Unknown），改用站台預設時區，畫面才不會出現 NaN
+const userTimeZone = normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 const YearProgress: NextPage<Props> = ({
   nowMs,
@@ -47,29 +48,32 @@ const YearProgress: NextPage<Props> = ({
     percent: yearProgressPercent,
     secondsLeft: currentTimeLeftInSeconds,
     timeLeft,
+    isNewYear,
   } = browserNowMs === undefined
     ? getYearProgress(nowMs, timeZone)
     : getYearProgress(browserNowMs, userTimeZone);
   const timeLeftDuration = browserNowMs === undefined ? undefined : timeLeft;
-  const messageToDisplay =
-    currentTimeLeftInSeconds === 0
-      ? "新年快樂!"
-      : currentTimeLeftInSeconds;
-  const isCloseToEnd = currentTimeLeftInSeconds <= IS_CLOSE_THRESHOLD;
+  const messageToDisplay = isNewYear ? "新年快樂!" : currentTimeLeftInSeconds;
+  const isCloseToEnd =
+    isNewYear || currentTimeLeftInSeconds <= IS_CLOSE_THRESHOLD;
+  // 煙火只依瀏覽器的時間與時區放，第一次渲染用的是伺服器的時區
+  const shouldShowFireworks = isNewYear && browserNowMs !== undefined;
 
   useEffect(() => {
-    const intervalId = setInterval(() => {
-      setBrowserNowMs(Date.now());
-    }, TIMER_INTERVAL_MS);
+    const updateNow = () => setBrowserNowMs(Date.now());
+    const intervalId = setInterval(updateNow, TIMER_INTERVAL_MS);
+
+    // 掛載後立刻換成瀏覽器的時間，不必等第一個計時週期
+    updateNow();
 
     return () => clearInterval(intervalId);
   }, []);
 
   useEffect(() => {
-    if (currentTimeLeftInSeconds === 0) {
+    if (shouldShowFireworks) {
       showFireworks();
     }
-  }, [currentTimeLeftInSeconds]);
+  }, [shouldShowFireworks]);
 
   const url = "https://yearprogres.azndev.com";
   const siteName = "年進度條";
