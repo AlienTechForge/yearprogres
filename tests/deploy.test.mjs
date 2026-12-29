@@ -1,7 +1,7 @@
 // 用假的 docker 指令驗證 scripts/deploy.sh，不會碰到真的 docker
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,23 +27,30 @@ case "$1" in
     [ -z "$image" ] || { echo "name conflict" >&2; exit 125; }
     echo "\${@: -1}" > "$FAKE/container"
     case " $RUN_FAILS " in *" \${@: -1} "*) exit 125 ;; esac ;;
-  logs) ;;
+  logs) cat "$FAKE/log" 2>/dev/null; echo "stderr-marker" >&2 ;;
   *) echo "unexpected docker $1" >&2; exit 99 ;;
 esac
 `;
 
-function deploy({ running, env = {} }) {
+function deploy({ running, log = "", oldRawLog, env = {} }) {
   const dir = mkdtempSync(join(tmpdir(), "deploy-test-"));
   try {
     writeFileSync(join(dir, "docker"), FAKE_DOCKER);
     chmodSync(join(dir, "docker"), 0o755);
     if (running) writeFileSync(join(dir, "container"), running);
+    writeFileSync(join(dir, "log"), log);
+    const rawLog = join(dir, ".yearprogres", "last-failed-deploy.log");
+    if (oldRawLog) {
+      mkdirSync(join(dir, ".yearprogres"));
+      writeFileSync(rawLog, oldRawLog, { mode: 0o644 });
+    }
 
     const result = spawnSync("bash", ["scripts/deploy.sh", NEW], {
       encoding: "utf8",
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         FAKE: dir,
+        HOME: dir,
         CONTAINER_NAME: "app",
         DOCKER_NETWORK: "net",
         HOST_PORT: "4001",
@@ -63,6 +70,9 @@ function deploy({ running, env = {} }) {
       output: result.stdout + result.stderr,
       image: existsSync(container) ? readFileSync(container, "utf8").trim() : null,
       calls: readFileSync(join(dir, "calls"), "utf8"),
+      rawLog: existsSync(rawLog)
+        ? { text: readFileSync(rawLog, "utf8"), mode: statSync(rawLog).mode & 0o777 }
+        : null,
     };
   } finally {
     rmSync(dir, { recursive: true });
@@ -73,6 +83,8 @@ test("成功：換成新映像", () => {
   const result = deploy({ running: OLD });
   assert.equal(result.status, 0, result.output);
   assert.equal(result.image, NEW);
+  assert.doesNotMatch(result.calls, /^logs /m);
+  assert.equal(result.rawLog, null);
 });
 
 test("有設定資料庫 CA 憑證時會交給容器", () => {
@@ -121,4 +133,35 @@ test("查不到現況（docker 異常）：在動到舊容器前就中止", () =
   assert.notEqual(result.status, 0);
   assert.equal(result.image, OLD);
   assert.doesNotMatch(result.calls, /^(stop|rm|run) /m);
+});
+
+// 前幾行取自資料庫連不上時的實際輸出
+const LOG = `▲ Next.js 16.5.0
+✓ Ready in 159ms
+⚠ private-marker warning
+資料庫初始化失敗: Error: connect ECONNREFUSED 10.9.8.7:3306
+    at h (/app/.next/server/chunks/private-marker.js:18:77) {
+  code: 'ECONNREFUSED',
+}
+⨯ TypeError: private-marker is not a function
+::warning::private-marker
+`;
+
+test("失敗時公開紀錄只有彙總，原文留在主機且只有本人能讀", () => {
+  const result = deploy({ running: OLD, log: LOG, oldRawLog: "上一次的日誌", env: { BAD: NEW } });
+  assert.equal(result.status, 1);
+  assert.equal(result.image, OLD);
+  assert.doesNotMatch(result.output, /private-marker|stderr-marker|10\.9\.8\.7|ECONNREFUSED/);
+  assert.match(result.output, /行數 10、錯誤 2、警告 2/);
+  assert.match(result.output, /^ *1 TypeError$/m);
+  assert.match(result.output, /^ *1 Error$/m);
+  assert.deepEqual(result.rawLog, { text: `${LOG}stderr-marker\n`, mode: 0o600 });
+});
+
+test("日誌存不起來時不印原文，回復照常進行", () => {
+  const result = deploy({ running: OLD, log: LOG, env: { BAD: NEW, HOME: "/dev/null" } });
+  assert.equal(result.status, 1);
+  assert.equal(result.image, OLD);
+  assert.match(result.output, /容器日誌沒有保存成功/);
+  assert.doesNotMatch(result.output, /private-marker|stderr-marker/);
 });

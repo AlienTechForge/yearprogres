@@ -65,7 +65,7 @@ docker run -d \
 
 ## CI/CD
 
-GitHub Actions workflow 位於 `.github/workflows/ci-cd.yml`，會在 PR 執行 lint、type-check、build、test，`master` 分支推送時建立 GHCR 映像並由 `scripts/deploy.sh` 部署：先記下現行映像 ID，換版後等 `/api/health` 健康檢查通過，沒通過就換回原映像並把該次部署標為失敗。
+GitHub Actions workflow 位於 `.github/workflows/ci-cd.yml`，會在 PR 執行 lint、type-check、build、test，`master` 分支推送時建立 GHCR 映像並由 `scripts/deploy.sh` 部署：先記下現行映像 ID，換版後等 `/api/health` 健康檢查通過，沒通過就換回原映像並把該次部署標為失敗。Actions 紀錄是公開的，失敗時只會印出容器日誌的彙總；原文留在部署主機 runner 帳號家目錄的 `.yearprogres/last-failed-deploy.log`（權限 600，只保留最近一次）。
 
 映像位置：
 
