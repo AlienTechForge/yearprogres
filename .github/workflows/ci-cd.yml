@@ -118,7 +118,7 @@ jobs:
 
   deploy:
     name: Deploy on self-hosted
-    runs-on: self-hosted
+    runs-on: public-deploy
     needs: image
     if: github.ref == 'refs/heads/master'
     permissions:
